@@ -4,7 +4,7 @@ import { sfx } from "../game/audio";
 
 export interface Book { id: number; title: string; author: string; category: string; summary: string; chapters: { title: string; summary: string; takeaway: string }[] }
 export const BOOKS = data as Book[];
-const KEY = "kaze-pustaka-v1";
+const KEY = "kaze-pustaka-v1-tema";
 const BASE = import.meta.env.BASE_URL;
 
 export function loadUnlocked(): number[] {
@@ -110,8 +110,9 @@ export function RakPustaka({ unlocked, onClose }: { unlocked: number[]; onClose:
   );
 }
 
-export function LenteraPustaka({ books, won, stats, unlockedCount, onAgain, onMenu, onRak }: {
+export function LenteraPustaka({ books, won, stats, unlockedCount, adapt, onAgain, onMenu, onRak }: {
   books: Book[]; won: boolean; stats: { kills: number; best: number; time: number }; unlockedCount: number;
+  adapt?: { dir: string; title: string; sub: string; level: number } | null;
   onAgain: () => void; onMenu: () => void; onRak: () => void;
 }) {
   const [open, setOpen] = useState<Book | null>(null);
@@ -134,6 +135,13 @@ export function LenteraPustaka({ books, won, stats, unlockedCount, onAgain, onMe
         <small className="lentera-kicker">{won ? "PENJAGA KUIL TUMBANG" : "PERJALANAN BERAKHIR"}</small>
         <h2 className="lentera-title">Lentera Pustaka</h2>
         <p className="lentera-sub">{won ? `Cahaya lentera membuka ${books.length} buku untukmu.` : "Meski kalah, lentera tetap memberimu 1 buku penghibur."}</p>
+        {adapt && (
+          <div className={"adapt-note " + adapt.dir} role="status">
+            <b>{adapt.dir === "up" ? "▲ " : adapt.dir === "down" ? "♥ " : "✦ "}{adapt.title}</b>
+            <span>{adapt.sub}</span>
+            <small>Tingkat Adaptif {adapt.level}/10</small>
+          </div>
+        )}
         <div className="lentera-stats">
           <span><b>{stats.kills}</b>tebasan</span>
           <span><b>{stats.best}</b>kombo terbaik</span>

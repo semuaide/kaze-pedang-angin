@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { World, ARENA_R, petalTexture, softCircleTexture } from "./world";
 import { makeHero, makeOni, makeLentera, makeGolem, makeBoss, HeroModel, EnemyModel, EnemyKind } from "./models";
 import { sfx } from "./audio";
+import { AdaptiveState, liveMul } from "./adaptive";
 
 export type Mode = "senja" | "badai" | "ujian";
 export type Phase = "title" | "play" | "paused" | "won" | "lost";
@@ -15,7 +16,7 @@ export interface GameEvents {
   hud: (h: HudState) => void;
   toast: (title: string, sub: string) => void;
   banner: (text: string, sub?: string) => void;
-  end: (won: boolean, stats: { kills: number; best: number; time: number }) => void;
+  end: (won: boolean, stats: { kills: number; best: number; time: number; hp: number; wave: number; waves: number; hits: number }) => void;
 }
 
 interface Enemy {
@@ -70,6 +71,12 @@ export class KazeGame {
   ups: Upgrades = { range: 0, wave: 0, shield: 0, storm: 0, heal: 0 };
   shieldHits = 0;
   invuln = 0;
+  adapt: AdaptiveState | null = null;
+  flow = 0;
+  hitsTaken = 0;
+  liveUpShown = false;
+  liveDownShown = false;
+  get ch() { return this.adapt ? liveMul(this.adapt, this.flow) : 1; }
 
   // aiming
   aiming = false;
@@ -345,7 +352,7 @@ export class KazeGame {
     this.combo = 0; this.best = 0; this.kills = 0; this.xp = 0; this.level = 0;
     this.runTime = 0;
     this.ups = { range: 0, wave: 0, shield: 0, storm: 0, heal: 0 };
-    this.shieldHits = 0; this.invuln = 0;
+    this.shieldHits = 0; this.invuln = 0; this.hitsTaken = 0; this.flow = 0; this.liveUpShown = false; this.liveDownShown = false;
     this.dashing = false; this.aiming = false; this.targetScale = 1; this.timeScale = 1;
     this.trail = [];
     this.scarfPts.forEach((p, i) => p.set(this.px, 1.45, this.pz + i * 0.18));
@@ -373,13 +380,13 @@ export class KazeGame {
     if (w >= this.waves) {
       this.events.banner("PENJAGA KUIL", "Bos terakhir — hindari cincin gelombang kejut!");
       const b = this.spawnEnemy("boss", 0, -7);
-      b.hp = b.max = Math.round(46 * cfg.hpMul);
+      b.hp = b.max = Math.round(46 * cfg.hpMul * this.ch);
       this.bossRef = b;
       const adds = this.mode === "ujian" ? 3 : 2;
       for (let i = 0; i < adds; i++) this.spawnEnemy(i % 2 ? "lentera" : "oni", (i - 1) * 6, -2 + i);
     } else {
       this.events.banner(`GELOMBANG ${w}`, w === 1 ? "Tarik & lepas untuk melesat menebas" : undefined);
-      const count = 3 + w * 2;
+      const count = Math.max(3, Math.round((3 + w * 2) * (0.8 + 0.2 * this.ch)) + (this.ch > 1.15 ? 1 : 0));
       for (let i = 0; i < count; i++) {
         let kind: EnemyKind = "oni";
         if (w >= 2 && i % 3 === 2) kind = "lentera";
@@ -567,6 +574,7 @@ export class KazeGame {
       return;
     }
     this.hp -= dmg;
+    this.hitsTaken++;
     this.invuln = 1.1;
     this.combo = 0;
     this.shake = 0.35;
@@ -578,7 +586,7 @@ export class KazeGame {
       this.hp = 0;
       this.phase = "lost";
       sfx.defeat();
-      this.events.end(false, { kills: this.kills, best: this.best, time: this.runTime });
+      this.events.end(false, this.runStats());
     }
     this.emitHud();
   }
@@ -586,7 +594,8 @@ export class KazeGame {
   // ---------------- enemies ----------------
   private updateEnemies(dt: number) {
     const cfg = MODE_CFG[this.mode];
-    const sp = cfg.speed;
+    const sp = cfg.speed * (0.82 + 0.18 * this.ch);
+    this.updateFlow(dt);
     for (const en of this.enemies) {
       if (en.dead) continue;
       en.t += dt;
@@ -875,6 +884,23 @@ export class KazeGame {
   }
 
   // ---------------- loop ----------------
+  private updateFlow(dt: number) {
+    if (!this.adapt) return;
+    const hpR = this.hp / this.maxHp;
+    let target = (hpR - 0.6) * 1.8 + Math.min(this.combo, 8) / 8 * 0.5 - Math.min(this.hitsTaken, 4) * 0.12;
+    target = Math.max(-1, Math.min(1, target));
+    this.flow += (target - this.flow) * Math.min(1, dt * 0.4);
+    if (this.flow > 0.6 && !this.liveUpShown && this.wave >= 2) {
+      this.liveUpShown = true;
+      this.events.toast("Tingkat Adaptif Naik", "Tebasanmu mengalir — musuh sedikit lebih gesit!");
+    } else if (this.flow < -0.6 && !this.liveDownShown) {
+      this.liveDownShown = true;
+      this.events.toast("Santai saja!", "Angin sedikit mereda — tarik napas dan incar lagi.");
+    }
+  }
+
+  runStats() { return { kills: this.kills, best: this.best, time: this.runTime, hp: this.hp, wave: this.wave, waves: this.waves, hits: this.hitsTaken }; }
+
   update(realDt: number) {
     realDt = Math.min(realDt, 0.05);
     if (this.frozen) { this.renderer.render(this.world.scene, this.camera); return; }
@@ -899,7 +925,7 @@ export class KazeGame {
           if (this.wave >= this.waves) {
             this.phase = "won";
             sfx.victory();
-            this.events.end(true, { kills: this.kills, best: this.best, time: this.runTime });
+            this.events.end(true, this.runStats());
           } else this.nextWave();
         }
       } else this.waveDelay = 0;

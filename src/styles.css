@@ -169,3 +169,18 @@ button { font-family: inherit; cursor: pointer; border: 0; color: inherit; }
 .chapters h4 { margin: 0 0 3px; font-size: 13.5px; }
 .chapters p { margin: 0; font-size: 12.5px; line-height: 1.5; color: #5a3c28; }
 .chapters .take { margin-top: 4px; color: var(--terra-deep); }
+
+/* GB-106: badge & tingkat adaptif */
+.title-top { align-items: center; }
+.gh-badge { display: inline-flex; align-items: center; gap: 7px; margin-right: auto; margin-left: 10px; padding: 7px 12px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: .18em; color: #5a2a22; background: rgba(255,250,240,.82); border: 1px solid rgba(184,64,44,.35); box-shadow: 0 4px 14px rgba(90,42,34,.12); }
+.gh-badge i { width: 7px; height: 7px; border-radius: 50%; background: #c8452f; box-shadow: 0 0 8px rgba(200,69,47,.7); }
+.adapt-chip { display: inline-flex; align-items: center; gap: 6px; margin: 2px auto 10px; padding: 4px 11px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: #8a3b22; background: rgba(200,69,47,.08); border: 1px solid rgba(200,69,47,.3); }
+.adapt-chip i { width: 6px; height: 6px; border-radius: 50%; background: #c8452f; }
+.adapt-note { margin: 8px 18px 2px; padding: 8px 12px; border-radius: 14px; text-align: center; background: rgba(255,250,240,.9); border: 1px solid rgba(184,64,44,.25); }
+.adapt-note b { display: block; font-size: 13px; letter-spacing: .08em; color: #5a2a22; }
+.adapt-note span { display: block; margin-top: 2px; font-size: 12px; color: #6d4a3c; }
+.adapt-note small { display: block; margin-top: 2px; font-size: 10.5px; letter-spacing: .1em; color: #9a7563; }
+.adapt-note.up { border-color: rgba(214,150,40,.7); background: rgba(255,244,214,.95); }
+.adapt-note.up b { color: #a8641a; }
+.adapt-note.down { border-color: rgba(90,150,90,.55); background: rgba(238,248,232,.95); }
+.adapt-note.down b { color: #3f7a45; }

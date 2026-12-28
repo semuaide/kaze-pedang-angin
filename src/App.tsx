@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { KazeGame, HudState, Mode } from "./game/game";
 import { sfx } from "./game/audio";
+import { AdaptResult, loadAdaptive, levelOf, recordRun } from "./game/adaptive";
 import { Book, LenteraPustaka, RakPustaka, loadUnlocked, pickBooks, saveUnlocked, BOOKS } from "./ui/books";
 
 type Screen = "title" | "game" | "end" | "rak";
+const ADAPT_KEY = "kaze-adaptive-v1";
 
 const MODES: { id: Mode; name: string; sub: string }[] = [
   { id: "senja", name: "Kuil Senja", sub: "Standar" },
@@ -26,6 +28,8 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [unlocked, setUnlocked] = useState<number[]>(() => loadUnlocked());
   const unlockedRef = useRef(unlocked);
+  const [adapt, setAdapt] = useState<AdaptResult | null>(null);
+  const [adaptLv, setAdaptLv] = useState(() => levelOf(loadAdaptive(ADAPT_KEY)));
   const [reward, setReward] = useState<{ books: Book[]; won: boolean; stats: { kills: number; best: number; time: number } } | null>(null);
   const [rakFrom, setRakFrom] = useState<Screen>("title");
   const [hint, setHint] = useState(false);
@@ -46,6 +50,10 @@ export default function App() {
         window.setTimeout(() => setBanner((b) => (b && b.id === id ? null : b)), 2400);
       },
       end: (won, stats) => {
+        const progress = Math.min(1, stats.wave / Math.max(1, stats.waves));
+        const perf = won ? Math.min(1, 0.3 + (stats.hp / 5) * 0.45 + Math.min(stats.best, 10) / 10 * 0.25) : Math.min(1, progress * 0.6 + Math.min(stats.best, 8) / 8 * 0.2);
+        const ar = recordRun(ADAPT_KEY, { win: won, perf, progress: won ? 1 : progress });
+        setAdapt(ar); setAdaptLv(ar.level);
         const cur = unlockedRef.current;
         const n = won ? 3 + (Math.random() < 0.5 ? 1 : 0) : 1;
         const books = pickBooks(cur, n);
@@ -74,6 +82,8 @@ export default function App() {
     sfx.unlock(); sfx.startAmbient(); sfx.click();
     setPaused(false);
     setReward(null);
+    setAdapt(null);
+    if (gameRef.current) gameRef.current.adapt = loadAdaptive(ADAPT_KEY);
     gameRef.current?.start(m);
     go("game");
     setHint(true);
@@ -107,12 +117,14 @@ export default function App() {
         <div className="title">
           <div className="title-top">
             <div className="brand-seal">風</div>
+            <span className="gh-badge"><i />SEMUAIDE GITHUB</span>
             <button className="round-btn" aria-label={muted ? "Nyalakan suara" : "Matikan suara"} onClick={toggleMute}>{muted ? <MuteIcon /> : <SoundIcon />}</button>
           </div>
           <div className="title-card">
             <div className="kicker"><span />DIORAMA KUIL MELAYANG<span /></div>
             <h1 className="logo"><span className="logo-k">KAZE</span><span className="logo-s">Pedang Angin</span></h1>
             <p className="tagline">Tarik, incar dalam gerak lambat, lalu lepas untuk melesat menebas.</p>
+            <span className="adapt-chip"><i />Tingkat Adaptif {adaptLv}/10</span>
             <div className="modes" role="radiogroup" aria-label="Mode permainan">
               {MODES.map((m) => (
                 <button key={m.id} role="radio" aria-checked={mode === m.id} className={"mode" + (mode === m.id ? " on" : "")} onClick={() => { sfx.unlock(); sfx.click(); setMode(m.id); }}>
@@ -168,7 +180,7 @@ export default function App() {
 
       {screen === "end" && reward && (
         <LenteraPustaka books={reward.books} won={reward.won} stats={reward.stats} unlockedCount={unlocked.length}
-          onAgain={() => startGame(mode)} onMenu={toMenu} onRak={() => { setRakFrom("end"); go("rak"); }} />
+          adapt={adapt} onAgain={() => startGame(mode)} onMenu={toMenu} onRak={() => { setRakFrom("end"); go("rak"); }} />
       )}
 
       {screen === "rak" && (
